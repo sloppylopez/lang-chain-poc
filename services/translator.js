@@ -1,5 +1,5 @@
-import {ChatOpenAI} from '@langchain/openai';
 import 'dotenv/config';
+import {ChatOpenAI} from '@langchain/openai';
 import {StringOutputParser} from '@langchain/core/output_parsers';
 import {ChatPromptTemplate} from '@langchain/core/prompts';
 
