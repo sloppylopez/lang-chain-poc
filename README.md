@@ -1,1 +1,1 @@
-# lang-chain-poc
+https://www.youtube.com/watch?v=gYsL_fHJY9A&list=PL4HikwTaYE0EG379sViZZ6QsFMjJ5Lfwj&index=6&t=159s

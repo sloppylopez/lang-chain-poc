@@ -12,7 +12,8 @@ const promptTemplate = ChatPromptTemplate.fromMessages([
 
 const parser = new StringOutputParser();
 
-const model = new ChatOpenAI({model: 'gpt-4'});
+const model =
+  new ChatOpenAI({model: 'gpt-4', apiKey: process.env.OPENAI_KEY});
 
 const chain = promptTemplate.pipe(model).pipe(parser);
 const content = await chain.invoke({language: 'italian', text: 'hi'});
