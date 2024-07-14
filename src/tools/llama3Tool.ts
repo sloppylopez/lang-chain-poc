@@ -1,23 +1,31 @@
-import {callLlama3} from '../clients/llama3Client';
+import { z } from 'zod';
+import { tool } from '@langchain/core/tools';
+import { callLlama3 } from '../clients/llama3Client';
 
-export class Llama3Tool {
-  private readonly localUrl: any;
+const llama3ToolSchema = z.object({
+  input: z.string(),
+});
 
-  constructor(localUrl: string) {
-    this.localUrl = localUrl;
-  }
-
-  async callTool(input: string) {
+export const llama3Tool = tool(
+  async (input): Promise<string> => {
     const payload = {
       model: 'llama3',
-      prompt: input,
+      prompt: input.input,
     };
 
     try {
-      return await callLlama3(this.localUrl, payload);
+      return await callLlama3('http://localhost:11434/api/generate', payload) as string;
     } catch (error) {
       console.error('Error in Llama3Tool:', error);
       throw error;
     }
-  }
-}
+  },
+  {
+    name: 'llama3Tool',
+    description: 'Calls the Llama3 model with the provided input prompt',
+    schema: llama3ToolSchema,
+  },
+);
+
+// Example usage:
+// await llama3Tool.invoke({ input: 'Your prompt here' });

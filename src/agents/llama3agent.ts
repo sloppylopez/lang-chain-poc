@@ -1,9 +1,6 @@
-import {StringOutputParser} from '@langchain/core/output_parsers';
-import {ChatPromptTemplate} from '@langchain/core/prompts';
-import {Llama3Tool} from '../tools/llama3Tool';
-
-// Initialize the tool
-const llama3Tool = new Llama3Tool('http://localhost:11434/api/generate');
+import { StringOutputParser } from '@langchain/core/output_parsers';
+import { ChatPromptTemplate } from '@langchain/core/prompts';
+import { llama3Tool } from '../tools/llama3Tool';  // Adjust the import path as necessary
 
 // Create the prompt template with proper initialization
 const promptTemplate = ChatPromptTemplate.fromTemplate(`
@@ -16,10 +13,16 @@ const outputParser = new StringOutputParser();
 
 // Define the agent's behavior
 export async function askQuestion(question: string) {
-  const formattedPrompt = await promptTemplate.format({input: question});
+  const formattedPrompt = await promptTemplate.format({ input: question });
   console.log('Formatted Prompt:', formattedPrompt); // Logging the formatted prompt for debugging
-  const response = await llama3Tool.callTool(formattedPrompt);
-  const parsedResponse = await outputParser.parse(response as string);
-  console.log('Answer:', parsedResponse);
-  return parsedResponse;
+
+  try {
+    const response = await llama3Tool.invoke({ input: formattedPrompt });
+    const parsedResponse = await outputParser.parse(response as string);
+    console.log('Answer:', parsedResponse);
+    return parsedResponse;
+  } catch (error) {
+    console.error('Error in askQuestion:', error);
+    throw error;
+  }
 }
