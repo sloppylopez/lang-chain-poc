@@ -5,6 +5,7 @@ import {ChatOpenAI} from '@langchain/openai';
 import {END, START, StateGraph, StateGraphArgs} from '@langchain/langgraph';
 import {MemorySaver} from '@langchain/langgraph';
 import {ToolNode} from '@langchain/langgraph/prebuilt';
+import {askQuestion} from '../pocs/callOllama3';
 
 // Define the state interface
 interface AgentState {
@@ -24,16 +25,18 @@ const graphState: StateGraphArgs<AgentState>['channels'] = {
 const searchTool = new DynamicStructuredTool({
   name: 'search',
   description:
-    'Call to surf the web.',
+    'Call to llama3 to get knowledge.',
   schema: z.object({
     query: z.string().describe('The query to use in your search.'),
   }),
   func: async ({query}: {query: string}) => {
     // This is a placeholder for the actual implementation
-    if (query.toLowerCase().includes('sf') || query.toLowerCase().includes('san francisco')) {
-      return 'It\'s 60 degrees and foggy.';
-    }
-    return 'It\'s 90 degrees and sunny.';
+    // if (query.toLowerCase().includes('sf') || query.toLowerCase().includes('san francisco')) {
+    //   return 'It\'s 2000 degrees and foggy.';
+    // }
+    // return 'It\'s 90000 degrees and sunny.';
+    const promise: string = await askQuestion(query);
+    return promise;
   },
 });
 

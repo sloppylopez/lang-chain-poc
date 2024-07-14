@@ -11,11 +11,11 @@ async function run() {
   try {
 
 // Use the Runnable
-//     const finalState0 = await app3.invoke(
-//       {messages: [new HumanMessage('what is the weather in sf')]},
-//       {configurable: {thread_id: '42'}},
-//     );
-//     console.log(finalState0.messages[finalState0.messages.length - 1].content);
+    const finalState0 = await app3.invoke(
+      {messages: [new HumanMessage('what is the weather in sf')]},
+      {configurable: {thread_id: '42'}},
+    );
+    console.log(finalState0.messages[finalState0.messages.length - 1].content);
     ///////////////////////
 // Use the Runnable
 //     const finalState1 = await app2.invoke(
@@ -34,23 +34,23 @@ async function run() {
 //     //////////////////////////////////////
 //
 //     // Create an interface for reading input from the console
-    const rl = readline.createInterface({
-      input: process.stdin,
-      output: process.stdout,
-    });
-
-    // Ask the user to input a question
-    rl.question('Please enter your question: ', async (question) => {
-      try {
-        const answer = await askQuestion(question);
-        console.log('Answer:', answer);
-        console.log('\nFinished!!!!!!');
-      } catch (error) {
-        console.error('Error:', error);
-      } finally {
-        rl.close();
-      }
-    });
+//     const rl = readline.createInterface({
+//       input: process.stdin,
+//       output: process.stdout,
+//     });
+//
+//     // Ask the user to input a question
+//     rl.question('Please enter your question: ', async (question) => {
+//       try {
+//         const answer = await askQuestion(question);
+//         console.log('Answer:', answer);
+//         console.log('\nFinished!!!!!!');
+//       } catch (error) {
+//         console.error('Error:', error);
+//       } finally {
+//         rl.close();
+//       }
+//     });
   } catch (error) {
     console.error('Error:', error);
   }
