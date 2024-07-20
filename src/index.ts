@@ -2,8 +2,8 @@ import 'dotenv/config';
 import * as readline from 'node:readline';
 import {HumanMessage} from '@langchain/core/messages';
 import {app3} from './agents/openai.agent';
-//create loopback app 4 in local, assume loopback is already installed
-// Define an async function to use await
+import {FileTreeTool} from './tools/file-tree.tool';
+
 async function run() {
   try {
     const rl = readline.createInterface({
@@ -13,6 +13,8 @@ async function run() {
 
     // Wrap rl.question in a Promise to use async/await
     const question = await new Promise((resolve) => {
+      const tree = new FileTreeTool();
+      console.log(tree.generateTree('C:\\Users\\sergi\\WebstormProjects2\\lang-chain-poc'));
       rl.question('Please enter your question: ', resolve);
     }) as string;
 
