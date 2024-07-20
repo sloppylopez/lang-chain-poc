@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import {DynamicStructuredTool} from '@langchain/core/tools';
+import { DynamicStructuredTool } from '@langchain/core/tools';
 
 // Define a static safe directory
 const SAFE_DIRECTORY = path.resolve('C:\\Users\\sergi\\WebstormProjects2\\experiment');
@@ -18,20 +18,28 @@ async function createFileWithCode({
   directory: string;
   extension: string;
 }): Promise<string> {
-  // Remove any existing extension from the filename
-  const baseFilename = filename.split('.').slice(0, -1).join('.') || filename;
+  try {
+    // Remove any existing extension from the filename
+    const baseFilename = filename.split('.').slice(0, -1).join('.') || filename;
 
-  // Resolve the directory to the safe directory
-  const safePath = path.resolve(SAFE_DIRECTORY, directory);
+    // Resolve the directory to the safe directory
+    const safePath = path.resolve(SAFE_DIRECTORY, directory);
 
-  // Ensure the resolved path starts with the safe directory
-  if (!safePath.startsWith(SAFE_DIRECTORY)) {
-    throw new Error('Attempt to write outside of the safe directory.');
+    // Ensure the resolved path starts with the safe directory
+    if (!safePath.startsWith(SAFE_DIRECTORY)) {
+      throw new Error('Attempt to write outside of the safe directory. ' + SAFE_DIRECTORY);
+    }
+
+    const filePath = path.join(safePath, `${baseFilename}.${extension}`);
+    await fs.writeFile(filePath, code, 'utf8');
+    return `File created at ${filePath}`;
+  } catch (error: unknown) {
+    if (error instanceof Error) {
+      throw new Error(`Error creating file: ${error.message}`);
+    } else {
+      throw new Error('Error creating file: unknown error');
+    }
   }
-
-  const filePath = path.join(safePath, `${baseFilename}.${extension}`);
-  await fs.writeFile(filePath, code, 'utf8');
-  return `File created at ${filePath}`;
 }
 
 // Define the schema for the input parameters

@@ -34,9 +34,17 @@ const searchTool = new DynamicStructuredTool({
     query: z.string().describe('The query to use in your search.'),
   }),
   func: async ({query}: {query: string}) => {
-    console.log('Executing search query:', query);
-    const response = await llama3Tool.invoke({input: query + ' Skip all confirmation prompts with default or provided value using param -y for loopback cli'});
-    return await outputParser.parse(response as string);
+    try {
+      console.log('Executing search query:', query);
+      const response = await llama3Tool.invoke({input: query + ' Skip all confirmation prompts with default or provided value using param -y for loopback cli'});
+      return await outputParser.parse(response as string);
+    } catch (error: unknown) {
+      if (error instanceof Error) {
+        throw new Error(`Error executing search query: ${error.message}`);
+      } else {
+        throw new Error('Error executing search query: unknown error');
+      }
+    }
   },
 });
 
@@ -46,10 +54,20 @@ const terminalCommandExecuterTool = new DynamicStructuredTool({
   schema: z.object({
     command: z.string().describe('The terminal command to execute.'),
   }),
-  func: CommandExecutor.executeCommand,
+  func: async ({command}: {command: string}) => {
+    try {
+      return await CommandExecutor.executeCommand({command});
+    } catch (error: unknown) {
+      if (error instanceof Error) {
+        throw new Error(`Error executing terminal command: ${error.message}`);
+      } else {
+        throw new Error('Error executing terminal command: unknown error');
+      }
+    }
+  },
 });
 
-const tools = [searchTool, terminalCommandExecuterTool, createFileTool, folderTreeTool];
+const tools = [searchTool, terminalCommandExecuterTool, createFileTool];
 const toolNode = new ToolNode<AgentState>(tools);
 
 const model = new ChatOpenAI({
@@ -59,7 +77,7 @@ const model = new ChatOpenAI({
 }).bindTools(tools);
 
 // Define the function that determines whether to continue or not
-function shouldContinue(state: AgentState): 'tools' | typeof END {
+function shouldContinue(state: AgentState): 'tools' | 'handleError' | typeof END {
   const messages = state.messages;
   const lastMessage = messages[messages.length - 1] as AIMessage;
 
@@ -69,30 +87,68 @@ function shouldContinue(state: AgentState): 'tools' | typeof END {
     console.log('Tool calls detected:');
     lastMessage.tool_calls.forEach((toolCall) => {
       console.log(`Tool: ${JSON.stringify(toolCall)}`);
-      // console.log("Parameters:", toolCall.parameters);
     });
     return 'tools';
   }
+
+  // Check if the last message indicates an error
+  if ((lastMessage.content as string).includes('Error:')) {
+    return 'handleError';
+  }
+
   // Otherwise, we stop (reply to the user)
   return END;
+}
+
+// Define the function to handle errors
+async function handleError(state: AgentState) {
+  const messages = state.messages;
+  const errorMessage = messages[messages.length - 1].content;
+
+  console.log('Error encountered:', errorMessage);
+
+  // Pause execution and ask for user permission
+  const userInput = prompt('An error occurred. Do you want to continue? (yes/no)');
+
+  if (userInput?.toLowerCase() === 'yes') {
+    const response = await model.invoke([
+      ...messages,
+      new HumanMessage({content: `Please fix the following error: ${errorMessage}`}),
+    ]);
+
+    // We return a list, because this will get added to the existing list
+    return {messages: [response]};
+  } else {
+    console.log('Execution stopped by user.');
+    return {messages: [new AIMessage({content: 'Execution stopped by user.'})]};
+  }
 }
 
 // Define the function that calls the model
 async function callModel(state: AgentState) {
   const messages = state.messages;
-  const response = await model.invoke(messages);
-
-  // We return a list, because this will get added to the existing list
-  return {messages: [response]};
+  try {
+    const response = await model.invoke(messages);
+    // We return a list, because this will get added to the existing list
+    return {messages: [response]};
+  } catch (error: unknown) {
+    if (error instanceof Error) {
+      return {messages: [new AIMessage({content: `Error: ${error.message}`})]};
+    } else {
+      return {messages: [new AIMessage({content: 'Error: unknown error'})]};
+    }
+  }
 }
 
 // Define a new graph
 const workflow = new StateGraph<AgentState>({channels: graphState})
   .addNode('agent', callModel)
   .addNode('tools', toolNode)
+  .addNode('handleError', handleError)
   .addEdge(START, 'agent')
   .addConditionalEdges('agent', shouldContinue)
-  .addEdge('tools', 'agent');
+  .addEdge('tools', 'agent')
+  .addEdge('handleError', 'agent');
 
 // Initialize memory to persist state between graph runs
 const checkpointer = new MemorySaver();
@@ -104,7 +160,7 @@ export const app3 = workflow.compile({checkpointer});
 
 // Use the Runnable
 // const finalState = await app.invoke(
-//   {messages: [new HumanMessage('what is the weather in sf')]},
-//   {configurable: {thread_id: '42'}},
+//   { messages: [new HumanMessage('what is the weather in sf')] },
+//   { configurable: { thread_id: '42' } },
 // );
 // console.log(finalState.messages[finalState.messages.length - 1].content);
