@@ -1,11 +1,16 @@
-import {HumanMessage, AIMessage} from '@langchain/core/messages';
+import {AIMessage, HumanMessage} from '@langchain/core/messages';
 import {DynamicStructuredTool} from '@langchain/core/tools';
 import {z} from 'zod';
 import {ChatOpenAI} from '@langchain/openai';
-import {END, START, StateGraph, StateGraphArgs} from '@langchain/langgraph';
-import {MemorySaver} from '@langchain/langgraph';
+import {END, MemorySaver, START, StateGraph, StateGraphArgs} from '@langchain/langgraph';
 import {ToolNode} from '@langchain/langgraph/prebuilt';
-import {askQuestion} from '../pocs/callOllama3';
+import {llama3Tool} from '../tools/llama3Tool';
+import {StringOutputParser} from '@langchain/core/output_parsers';
+import CommandExecutor from '../tools/execute-command.tool';
+import createFileTool from '../tools/create-file.tool';
+
+// Create the output parser
+const outputParser = new StringOutputParser();
 
 // Define the state interface
 interface AgentState {
@@ -21,30 +26,33 @@ const graphState: StateGraphArgs<AgentState>['channels'] = {
 };
 
 // Define the tools for the agent to use
-
 const searchTool = new DynamicStructuredTool({
   name: 'search',
-  description:
-    'Call to llama3 to get knowledge.',
+  description: 'Call to llama3 to get knowledge.',
   schema: z.object({
     query: z.string().describe('The query to use in your search.'),
   }),
   func: async ({query}: {query: string}) => {
-    // This is a placeholder for the actual implementation
-    // if (query.toLowerCase().includes('sf') || query.toLowerCase().includes('san francisco')) {
-    //   return 'It\'s 2000 degrees and foggy.';
-    // }
-    // return 'It\'s 90000 degrees and sunny.';
-    const promise: string = await askQuestion(query);
-    return promise;
+    console.log('Executing search query:', query);
+    const response = await llama3Tool.invoke({input: query + ' Skip all confirmation prompts with default or provided value using param -y for loopback cli'});
+    return await outputParser.parse(response as string);
   },
 });
 
-const tools = [searchTool];
+const terminalCommandExecuterTool = new DynamicStructuredTool({
+  name: 'terminalCommandExecutor',
+  description: 'Executes terminal commands in a safe directory.',
+  schema: z.object({
+    command: z.string().describe('The terminal command to execute.'),
+  }),
+  func: CommandExecutor.executeCommand,
+});
+
+const tools = [searchTool, terminalCommandExecuterTool, createFileTool];
 const toolNode = new ToolNode<AgentState>(tools);
 
 const model = new ChatOpenAI({
-  model: 'gpt-4o',
+  model: 'gpt-4o-mini',
   temperature: 0,
   apiKey: process.env.OPENAI_KEY,
 }).bindTools(tools);
@@ -56,6 +64,12 @@ function shouldContinue(state: AgentState): 'tools' | typeof END {
 
   // If the LLM makes a tool call, then we route to the "tools" node
   if (lastMessage.tool_calls?.length) {
+    // Log the tool calls
+    console.log('Tool calls detected:');
+    lastMessage.tool_calls.forEach((toolCall) => {
+      console.log(`Tool: ${JSON.stringify(toolCall)}`);
+      // console.log("Parameters:", toolCall.parameters);
+    });
     return 'tools';
   }
   // Otherwise, we stop (reply to the user)

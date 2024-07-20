@@ -40,21 +40,16 @@ async function callLlama3(localUrl: string, payload: object) {
 
 const localUrl = 'http://localhost:11434/api/generate';
 
-export async function askQuestion(question: string): Promise<string> {
+export async function askQuestion(question: string, model: string = 'llama3'): Promise<string> {
   const payload = {
-    model: 'llama3',
+    model: model,
     prompt: question,
   };
 
   try {
-    const answer = await callLlama3(localUrl, payload);
-    console.log('\nAnswer Complete:', answer);
-    return answer as string;
+    return await callLlama3(localUrl, payload) as string;
   } catch (error) {
     console.error('Error getting the answer:', error);
   }
   return '';
 }
-
-// const question = 'How can i create a loopback 4 project in my local machine?';
-// askQuestion(question);
