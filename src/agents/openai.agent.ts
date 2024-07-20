@@ -8,6 +8,7 @@ import {llama3Tool} from '../tools/llama3Tool';
 import {StringOutputParser} from '@langchain/core/output_parsers';
 import CommandExecutor from '../tools/execute-command.tool';
 import createFileTool from '../tools/create-file.tool';
+import folderTreeTool from '../tools/folder-tree.tool';
 
 // Create the output parser
 const outputParser = new StringOutputParser();
@@ -48,7 +49,7 @@ const terminalCommandExecuterTool = new DynamicStructuredTool({
   func: CommandExecutor.executeCommand,
 });
 
-const tools = [searchTool, terminalCommandExecuterTool, createFileTool];
+const tools = [searchTool, terminalCommandExecuterTool, createFileTool, folderTreeTool];
 const toolNode = new ToolNode<AgentState>(tools);
 
 const model = new ChatOpenAI({
