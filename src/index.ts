@@ -3,6 +3,7 @@ import * as readline from 'node:readline';
 import {HumanMessage} from '@langchain/core/messages';
 import {app3} from './agents/openai.agent';
 import {FileTreeTool} from './tools/file-tree.tool';
+import {FolderTreeTool} from './tools/folder-tree.tool';
 
 async function run() {
   try {
@@ -15,6 +16,8 @@ async function run() {
     const question = await new Promise((resolve) => {
       const tree = new FileTreeTool();
       console.log(tree.generateTree('C:\\Users\\sergi\\WebstormProjects2\\lang-chain-poc'));
+      const treeFolderTree = new FolderTreeTool();
+      console.log(treeFolderTree.generateTree('C:\\Users\\sergi\\WebstormProjects2\\lang-chain-poc'));
       rl.question('Please enter your question: ', resolve);
     }) as string;
 
