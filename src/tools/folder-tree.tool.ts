@@ -33,8 +33,6 @@ export class FolderTreeTool {
       }
 
       const isLastItem = index === items.length - 1;
-      const newPrefix = `${prefix}${isLastItem ? '└── ' : '├── '}`;
-
       treeStructure += this.buildTree(itemPath, `${prefix}${isLastItem ? '    ' : '│   '}`);
     });
 
