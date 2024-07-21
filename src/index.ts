@@ -3,18 +3,26 @@ import * as readline from 'node:readline';
 import {HumanMessage} from '@langchain/core/messages';
 import {app3} from './agents/openai.agent';
 import {FileTreeTool} from './tools/file-tree.tool';
-
+import {CodeUnderstandingAgent} from './agents/code-understanding.agent';
+import * as dotenv from 'dotenv';
+dotenv.config();
 async function run() {
   try {
     const rl = readline.createInterface({
       input: process.stdin,
       output: process.stdout,
     });
+    const repoPath = 'C:\\Users\\sergi\\WebstormProjects2\\lang-chain-poc\\src\\agents';
+
+    const agent = new CodeUnderstandingAgent(repoPath);
+    await agent.run();
 
     // Wrap rl.question in a Promise to use async/await
     const question = await new Promise<string>((resolve) => {
       rl.question('Please enter your question: ', resolve);
     });
+    const result = await agent.queryDocuments(question);
+    console.log(result);
     // Call the tool with the desired root directory
     try {
       // const result = await folderTreeTool.run({
@@ -23,8 +31,8 @@ async function run() {
       //
       // console.log('Generated folder tree:', result);
       const answer = await app3.invoke(
-        { messages: [new HumanMessage(question)] },
-        { configurable: { thread_id: '42' } },
+        {messages: [new HumanMessage(question)]},
+        {configurable: {thread_id: '42'}},
       );
       // Generate the folder tree
       const tree = new FileTreeTool();
