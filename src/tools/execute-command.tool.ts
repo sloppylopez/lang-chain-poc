@@ -1,26 +1,25 @@
+import { z } from 'zod';
 import path from 'path';
-import {spawn} from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { DynamicStructuredTool } from '@langchain/core/tools';
+
+const SAFE_DIRECTORY = path.resolve('C:\\Users\\sergi\\WebstormProjects2\\experiment');
 
 class CommandExecutor {
-  private static SAFE_DIRECTORY = path.resolve('C:\\Users\\sergi\\WebstormProjects2\\experiment');
-  // private static SAFE_DIRECTORY = path.resolve(__dirname, '../output');
-
-  public static async executeCommand({command}: {command: string}): Promise<string> {
+  public static async executeCommand({ command }: { command: string }): Promise<string> {
     console.log('Executing terminal command:', command);
 
-    // Check if the command matches 'lb4 app' and concatenate '-y' if it does
     const lb4AppRegex = /^lb4\s+app\s+\S+/;
     if (lb4AppRegex.test(command)) {
       command = `${command} -y`;
     }
 
-    // Ensure the command is within the safe directory
-    const safePath = path.resolve(CommandExecutor.SAFE_DIRECTORY);
+    const safePath = path.resolve(SAFE_DIRECTORY);
     const [cmd, ...args] = command.split(' ');
     console.log('Command to execute:', cmd, args);
 
     return new Promise<string>((resolve, reject) => {
-      const child = spawn(cmd, args, {cwd: safePath, shell: true});
+      const child = spawn(cmd, args, { cwd: safePath, shell: true });
 
       let stdout = '';
       let stderr = '';
@@ -51,4 +50,23 @@ class CommandExecutor {
   }
 }
 
-export default CommandExecutor;
+async function executeTerminalCommand({
+                                        command
+                                      }: {
+  command: string;
+}): Promise<string> {
+  return CommandExecutor.executeCommand({ command });
+}
+
+const executeCommandSchema = z.object({
+  command: z.string().describe('The terminal command to execute.'),
+});
+
+const executeCommandTool = new DynamicStructuredTool({
+  name: 'executeCommandTool',
+  description: 'Executes a terminal command within a specified safe directory.' + SAFE_DIRECTORY,
+  schema: executeCommandSchema,
+  func: executeTerminalCommand,
+});
+
+export default executeCommandTool;

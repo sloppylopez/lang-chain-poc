@@ -1,16 +1,10 @@
-import { AIMessage, HumanMessage } from '@langchain/core/messages';
-import { DynamicStructuredTool } from '@langchain/core/tools';
-import { z } from 'zod';
-import { ChatOpenAI } from '@langchain/openai';
-import { END, MemorySaver, START, StateGraph, StateGraphArgs } from '@langchain/langgraph';
-import { ToolNode } from '@langchain/langgraph/prebuilt';
-import { llama3Tool } from '../tools/llama3Tool';
-import { StringOutputParser } from '@langchain/core/output_parsers';
-import CommandExecutor from '../tools/execute-command.tool';
+import {AIMessage, HumanMessage} from '@langchain/core/messages';
+import {ChatOpenAI} from '@langchain/openai';
+import {END, MemorySaver, START, StateGraph, StateGraphArgs} from '@langchain/langgraph';
+import {ToolNode} from '@langchain/langgraph/prebuilt';
 import createFileTool from '../tools/create-file.tool';
-import folderTreeTool from '../tools/folder-tree.tool';
-
-const outputParser = new StringOutputParser();
+import searchTool from '../tools/search.tool';
+import terminalCommandExecuterTool from '../tools/terminal-command-executer.tool';
 
 interface AgentState {
   messages: (HumanMessage | AIMessage)[];
@@ -22,46 +16,6 @@ const graphState: StateGraphArgs<AgentState>['channels'] = {
     default: () => [],
   },
 };
-
-const searchTool = new DynamicStructuredTool({
-  name: 'search',
-  description: 'Call to llama3 to get knowledge.',
-  schema: z.object({
-    query: z.string().describe('The query to use in your search.'),
-  }),
-  func: async ({ query }: { query: string }) => {
-    try {
-      console.log('Executing search query:', query);
-      const response = await llama3Tool.invoke({ input: query + ' Skip all confirmation prompts with default or provided value using param -y for loopback cli' });
-      return await outputParser.parse(response as string);
-    } catch (error: unknown) {
-      if (error instanceof Error) {
-        return `Error executing search query: ${error.message}`;
-      } else {
-        return 'Error executing search query: unknown error';
-      }
-    }
-  },
-});
-
-const terminalCommandExecuterTool = new DynamicStructuredTool({
-  name: 'terminalCommandExecutor',
-  description: 'Executes terminal commands in a safe directory.',
-  schema: z.object({
-    command: z.string().describe('The terminal command to execute.'),
-  }),
-  func: async ({ command }: { command: string }) => {
-    try {
-      return await CommandExecutor.executeCommand({ command });
-    } catch (error: unknown) {
-      if (error instanceof Error) {
-        return `Error executing terminal command: ${error.message}`;
-      } else {
-        return 'Error executing terminal command: unknown error';
-      }
-    }
-  },
-});
 
 const tools = [searchTool, terminalCommandExecuterTool, createFileTool];
 const toolNode = new ToolNode<AgentState>(tools);
@@ -92,18 +46,18 @@ async function callModel(state: AgentState): Promise<Partial<AgentState>> {
   try {
     const response = await model.invoke(messages);
     // We return a list, because this will get added to the existing list
-    return { messages: [response] };
+    return {messages: [response]};
   } catch (error: unknown) {
     if (error instanceof Error) {
-      state.messages.push(new AIMessage({ content: `Error: ${error.message}` }));
+      state.messages.push(new AIMessage({content: `Error: ${error.message}`}));
     } else {
-      state.messages.push(new AIMessage({ content: 'Error: unknown error' }));
+      state.messages.push(new AIMessage({content: 'Error: unknown error'}));
     }
-    return { messages: state.messages }; // Ensure this is returned
+    return {messages: state.messages}; // Ensure this is returned
   }
 }
 
-const workflow = new StateGraph<AgentState>({ channels: graphState })
+const workflow = new StateGraph<AgentState>({channels: graphState})
   .addNode('agent', callModel)
   .addNode('tools', toolNode)
   .addEdge(START, 'agent')
@@ -112,12 +66,4 @@ const workflow = new StateGraph<AgentState>({ channels: graphState })
 
 const checkpointer = new MemorySaver();
 
-export const app3 = workflow.compile({ checkpointer });
-
-// async function useRunnable() {
-//   const initialState = { messages: [new HumanMessage({ content: 'what is the weather in sf' })] };
-//   const finalState = await app3.invoke(initialState, { configurable: { thread_id: '42' } });
-//   console.log(finalState.messages[finalState.messages.length - 1].content);
-// }
-//
-// useRunnable();
+export const app3 = workflow.compile({checkpointer});
