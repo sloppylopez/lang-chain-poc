@@ -26,9 +26,9 @@ async function createFileWithCode({
     let safePath = path.resolve(SAFE_DIRECTORY, directory);
 
     // Ensure the resolved path starts with the safe directory
-    // if (!safePath.startsWith(path.resolve(SAFE_DIRECTORY))) {
+    if (!safePath.startsWith(path.resolve(SAFE_DIRECTORY))) {
       return `Error creating file: Attempt to write outside of the safe directory. ${SAFE_DIRECTORY}`;
-    // }
+    }
 
     const filePath = path.join(safePath, `${baseFilename}.${extension}`);
     await fs.writeFile(filePath, code, 'utf8');
