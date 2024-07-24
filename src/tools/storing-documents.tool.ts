@@ -3,7 +3,7 @@ import {OpenAIEmbeddings} from '@langchain/openai';
 import {DirectoryLoader} from 'langchain/document_loaders/fs/directory';
 import {TextLoader} from 'langchain/document_loaders/fs/text';
 import {RecursiveCharacterTextSplitter} from 'langchain/text_splitter';
-import {SupabaseVectorStore} from '@langchain/community/dist/vectorstores/supabase';
+import {SupabaseVectorStore} from '@langchain/community/vectorstores/supabase';
 import {VectorStoreRetriever} from '@langchain/core/vectorstores';
 
 class CodeUnderstandingAgent {
@@ -59,16 +59,16 @@ class CodeUnderstandingAgent {
   }
 }
 
-(async () => {
-  const repoPath = 'https://github.com/sloppylopez/MoneyPenny-VD';
-  const supabaseUrl = process.env.SUPABASE_URL!;
-  const supabaseKey = process.env.SUPABASE_PRIVATE_KEY!;
-
-  const agent = new CodeUnderstandingAgent(repoPath, supabaseUrl, supabaseKey);
-  await agent.run();
-
-  const question = 'How can I initialize a ReAct agent?';
-  const result = await agent.queryDocuments(question);
-
-  console.log(result);
-})();
+// (async () => {
+//   const repoPath = 'https://github.com/sloppylopez/MoneyPenny-VD';
+//   const supabaseUrl = process.env.SUPABASE_URL!;
+//   const supabaseKey = process.env.SUPABASE_PRIVATE_KEY!;
+//
+//   const agent = new CodeUnderstandingAgent(repoPath, supabaseUrl, supabaseKey);
+//   await agent.run();
+//
+//   const question = 'How can I initialize a ReAct agent?';
+//   const result = await agent.queryDocuments(question);
+//
+//   console.log(result);
+// })();

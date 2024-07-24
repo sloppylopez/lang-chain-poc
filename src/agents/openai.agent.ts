@@ -4,7 +4,7 @@ import {END, MemorySaver, START, StateGraph, StateGraphArgs} from '@langchain/la
 import {ToolNode} from '@langchain/langgraph/prebuilt';
 import createFileTool from '../tools/create-file.tool';
 import searchTool from '../tools/search.tool';
-import terminalCommandExecuterTool from '../tools/terminal-command-executer.tool';
+import executeCommandTool from '../tools/execute-command.tool';
 
 interface AgentState {
   messages: (HumanMessage | AIMessage)[];
@@ -17,7 +17,7 @@ const graphState: StateGraphArgs<AgentState>['channels'] = {
   },
 };
 
-const tools = [searchTool, terminalCommandExecuterTool, createFileTool];
+const tools = [searchTool, executeCommandTool, createFileTool];
 const toolNode = new ToolNode<AgentState>(tools);
 
 const model = new ChatOpenAI({
@@ -31,7 +31,6 @@ function shouldContinue(state: AgentState): 'tools' | 'handleError' | typeof END
   const lastMessage = messages[messages.length - 1] as AIMessage;
 
   if (lastMessage.tool_calls?.length) {
-    console.log('Tool calls detected:');
     lastMessage.tool_calls.forEach((toolCall) => {
       console.log(`Tool: ${JSON.stringify(toolCall)}`);
     });
