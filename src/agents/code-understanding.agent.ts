@@ -1,9 +1,10 @@
-import {createClient, SupabaseClient} from '@supabase/supabase-js';
-import {OpenAIEmbeddings} from '@langchain/openai';
-import {DirectoryLoader} from 'langchain/document_loaders/fs/directory';
-import {TextLoader} from 'langchain/document_loaders/fs/text';
-import {RecursiveCharacterTextSplitter} from 'langchain/text_splitter';
-import {SupabaseVectorStore} from '@langchain/community/vectorstores/supabase';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { OpenAIEmbeddings } from '@langchain/openai';
+import { DirectoryLoader } from 'langchain/document_loaders/fs/directory';
+import { TextLoader } from 'langchain/document_loaders/fs/text';
+import { RecursiveCharacterTextSplitter } from 'langchain/text_splitter';
+import { SupabaseVectorStore } from '@langchain/community/vectorstores/supabase';
+import { v4 as uuidv4 } from 'uuid';
 
 export class CodeUnderstandingAgent {
   private readonly repoPath: string;
@@ -28,17 +29,28 @@ export class CodeUnderstandingAgent {
     });
     const texts = await javascriptSplitter.splitDocuments(docs);
 
-    return texts;
+    const documentsWithIds = texts.map(text => ({
+      ...text,
+      id: uuidv4(),  //ORDER MATTERS!!!!, id must be last, if not it is undefined
+    }));
+    console.log("uuidv4:", uuidv4()); // Log documents to verify text
+    console.log("Documents with IDs:", documentsWithIds); // Log documents to verify UUIDs
+
+    return documentsWithIds;
   }
 
   async setupVectorStore(texts: any) {
-    this.vectorStore = await SupabaseVectorStore.fromDocuments(texts, new OpenAIEmbeddings({
-      apiKey: process.env.OPENAI_KEY,
-    }), {
-      client: this.client,
-      tableName: 'documents',
-      queryName: 'match_documents',
-    });
+    this.vectorStore = await SupabaseVectorStore.fromDocuments(
+      texts,
+      new OpenAIEmbeddings({
+        apiKey: process.env.OPENAI_KEY,
+      }),
+      {
+        client: this.client,
+        tableName: 'documents',
+        queryName: 'match_documents',
+      }
+    );
 
     this.retriever = this.vectorStore.asRetriever({
       searchType: 'mmr',
@@ -59,3 +71,9 @@ export class CodeUnderstandingAgent {
     await this.setupVectorStore(texts);
   }
 }
+
+// Run the agent for testing
+// (async () => {
+//   const agent = new CodeUnderstandingAgent('/path/to/repo', 'YOUR_SUPABASE_URL', 'YOUR_SUPABASE_KEY');
+//   await agent.run();
+// })();
