@@ -4,7 +4,6 @@ import { DirectoryLoader } from 'langchain/document_loaders/fs/directory';
 import { TextLoader } from 'langchain/document_loaders/fs/text';
 import { RecursiveCharacterTextSplitter } from 'langchain/text_splitter';
 import { SupabaseVectorStore } from '@langchain/community/vectorstores/supabase';
-import { v4 as uuidv4 } from 'uuid';
 
 export class CodeUnderstandingAgent {
   private readonly repoPath: string;
@@ -15,6 +14,15 @@ export class CodeUnderstandingAgent {
   constructor(repoPath: string, supabaseUrl: string, supabaseKey: string) {
     this.repoPath = repoPath;
     this.client = createClient(supabaseUrl, supabaseKey);
+  }
+
+  async run() {
+    try {
+      const texts = await this.loadCode();
+      await this.setupVectorStore(texts);
+    } catch (error) {
+      console.error("Error during setup:", error);
+    }
   }
 
   async loadCode() {
@@ -29,17 +37,16 @@ export class CodeUnderstandingAgent {
     });
     const texts = await javascriptSplitter.splitDocuments(docs);
 
-    const documentsWithIds = texts.map(text => ({
-      ...text,
-      id: uuidv4(),  //ORDER MATTERS!!!!, id must be last, if not it is undefined
-    }));
-    console.log("uuidv4:", uuidv4()); // Log documents to verify text
-    console.log("Documents with IDs:", documentsWithIds); // Log documents to verify UUIDs
+    console.log("Loaded documents:", texts); // Log loaded documents
 
-    return documentsWithIds;
+    return texts;
   }
 
   async setupVectorStore(texts: any) {
+    if (texts.length === 0) {
+      throw new Error('No documents to process.');
+    }
+
     this.vectorStore = await SupabaseVectorStore.fromDocuments(
       texts,
       new OpenAIEmbeddings({
@@ -56,6 +63,8 @@ export class CodeUnderstandingAgent {
       searchType: 'mmr',
       searchKwargs: { fetchK: 5 },
     });
+
+    console.log("Vector store and retriever setup complete.");
   }
 
   async queryDocuments(query: string) {
@@ -64,11 +73,6 @@ export class CodeUnderstandingAgent {
     }
     const results = await this.retriever.invoke(query);
     return results;
-  }
-
-  async run() {
-    const texts = await this.loadCode();
-    await this.setupVectorStore(texts);
   }
 }
 
