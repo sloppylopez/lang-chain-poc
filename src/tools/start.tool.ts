@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import path from 'path';
-import { spawn } from 'node:child_process';
+import { spawn, ChildProcess } from 'node:child_process';
 import { DynamicStructuredTool } from '@langchain/core/tools';
 import * as fs from 'fs/promises';
+import { exec } from 'node:child_process';
 
 const SAFE_DIRECTORY = path.resolve('C:\\Users\\sergi\\WebstormProjects2\\experiment');
 
@@ -16,6 +17,18 @@ async function detectProjectType(directory: string): Promise<'node' | 'gradle'> 
   } else {
     throw new Error('Unsupported or unknown project type.');
   }
+}
+
+async function killProcessUsingPort(port: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    exec(`for /F "tokens=5" %a in ('netstat -ano ^| findstr :${port}') do taskkill /PID %a /F`, (error, stdout, stderr) => {
+      if (error) {
+        reject(`Failed to kill process on port ${port}: ${stderr}`);
+      } else {
+        resolve();
+      }
+    });
+  });
 }
 
 async function startProject({
@@ -36,6 +49,7 @@ async function startProject({
 
     let startCommand: string;
     let startArgs: string[];
+    let port = 3000; // Assume the port to check. Adjust as needed.
 
     switch (projectType) {
       case 'node':
@@ -49,6 +63,9 @@ async function startProject({
       default:
         throw new Error('Unsupported project type.');
     }
+
+    // Check and kill any process using the port
+    await killProcessUsingPort(port);
 
     console.log(`Starting project using command: ${startCommand} ${startArgs.join(' ')}`);
 

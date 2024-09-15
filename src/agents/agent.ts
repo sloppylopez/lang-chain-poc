@@ -2,6 +2,7 @@ import { AIMessage, HumanMessage, SystemMessage } from '@langchain/core/messages
 import { ChatOpenAI } from '@langchain/openai';
 import { END, MemorySaver, START, StateGraph, StateGraphArgs } from '@langchain/langgraph';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
+import chalk from 'chalk';
 import createFileTool from '../tools/create-file.tool';
 import searchTool from '../tools/search.tool';
 import executeCommandTool from '../tools/execute-command.tool';
@@ -16,6 +17,13 @@ interface AgentState {
   };
 }
 
+
+const log = (message: string, color: 'blue' | 'red' | 'green' | 'yellow' | 'magenta' | 'cyan' | 'white' = 'white') => {
+  const chalkFunction = chalk[color] as unknown as (msg: string) => string;
+  console.log(chalkFunction(message));
+};
+
+
 const graphState: StateGraphArgs<AgentState>['channels'] = {
   messages: {
     value: (x: AgentState['messages'], y: AgentState['messages']) => x.concat(y),
@@ -29,12 +37,12 @@ const tools = [
   createFileTool,
   checkAndInstallDependenciesTool,
   checkIfProjectBuildsTool,
-  startProjectTool // Add the new start tool to the list of tools
+  startProjectTool
 ];
 const toolNode = new ToolNode<AgentState>(tools);
 
 const model = new ChatOpenAI({
-  model: 'gpt-3.5-turbo', // or 'gpt-4' if you have access
+  model: 'gpt-3.5-turbo',
   temperature: 0,
   apiKey: process.env.OPENAI_KEY,
 }).bindTools(tools);
@@ -43,10 +51,13 @@ function shouldContinue(state: AgentState): 'tools' | 'handleError' | 'startProj
   const nextStep = state.additional_kwargs?.nextStep;
 
   if (nextStep === 'tools') {
+    log(`Next step: tools`, 'yellow');
     return 'tools';
   } else if (nextStep === 'startProject') {
+    log(`Next step: startProject`, 'green');
     return 'startProject';
   } else if (nextStep === '__end__') {
+    log(`Next step: End`, 'red');
     return END;
   }
 
@@ -54,20 +65,20 @@ function shouldContinue(state: AgentState): 'tools' | 'handleError' | 'startProj
   const lastMessage = messages[messages.length - 1] as AIMessage;
 
   if (lastMessage.tool_calls && lastMessage.tool_calls.length > 0) {
+    log(`Next step: tools (based on tool calls in the last message)`, 'yellow');
     return 'tools';
   }
 
+  log(`Next step: End`, 'red');
   return END;
 }
 
-
 async function callModel(state: AgentState): Promise<Partial<AgentState>> {
-  const messages = state.messages;
+  log(`Node: callModel - Start`, 'blue');
 
-  // Check if the system prompt is already included
+  const messages = state.messages;
   const hasSystemPrompt = messages.some((msg) => msg._getType() === 'system');
 
-  // If not, prepend the system prompt
   const newMessages = hasSystemPrompt
     ? messages
     : [
@@ -195,21 +206,24 @@ Input:
 
   try {
     const response = (await model.invoke(newMessages)) as AIMessage;
+    log(`Node: callModel - Success`, 'blue');
 
-    // Append the response to the messages
     return { messages: [...messages, response] };
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : 'unknown error';
+    log(`Node: callModel - Error: ${errorMessage}`, 'red');
     state.messages.push(new AIMessage({ content: `Error: ${errorMessage}` }));
     return { messages: state.messages };
   }
 }
 
 async function installDependencies(state: AgentState): Promise<Partial<AgentState>> {
+  log(`Node: installDependencies - Start`, 'magenta');
+
   const installToolCall = {
     name: 'checkAndInstallDependenciesTool',
     input: {
-      dependencies: ['express'], // Example dependencies, could be dynamic based on context
+      dependencies: ['express'],
       directory: 'C:\\Users\\sergi\\WebstormProjects2\\experiment',
     },
   };
@@ -217,11 +231,14 @@ async function installDependencies(state: AgentState): Promise<Partial<AgentStat
   state.messages.push(new AIMessage({ content: `Installing dependencies...` }));
   const installResult = await checkAndInstallDependenciesTool.func(installToolCall.input);
 
+  log(`Node: installDependencies - Result: ${installResult}`, 'magenta');
   state.messages.push(new AIMessage({ content: installResult }));
   return { messages: state.messages };
 }
 
 async function buildCheck(state: AgentState): Promise<Partial<AgentState>> {
+  log(`Node: buildCheck - Start`, 'cyan');
+
   const buildToolCall = {
     name: 'checkIfProjectBuildsTool',
     input: { directory: 'C:\\Users\\sergi\\WebstormProjects2\\experiment' },
@@ -230,18 +247,19 @@ async function buildCheck(state: AgentState): Promise<Partial<AgentState>> {
   state.messages.push(new AIMessage({ content: `Checking if the project builds successfully...` }));
   const buildResult = await checkIfProjectBuildsTool.func(buildToolCall.input);
 
+  log(`Node: buildCheck - Result: ${buildResult}`, 'cyan');
   if (buildResult.includes('Build failed')) {
     state.messages.push(new AIMessage({ content: `Build failed: ${buildResult}` }));
-    // Indicate to the workflow that it should loop back to the tools step
     return { messages: state.messages, additional_kwargs: { nextStep: 'tools' } };
   } else {
     state.messages.push(new AIMessage({ content: `Build succeeded: ${buildResult}` }));
-    // Indicate to the workflow that it should end
     return { messages: state.messages, additional_kwargs: { nextStep: 'startProject' } };
   }
 }
 
 async function startProject(state: AgentState): Promise<Partial<AgentState>> {
+  log(`Node: startProject - Start`, 'green');
+
   const startToolCall = {
     name: 'startProjectTool',
     input: { directory: 'C:\\Users\\sergi\\WebstormProjects2\\experiment' },
@@ -250,6 +268,7 @@ async function startProject(state: AgentState): Promise<Partial<AgentState>> {
   state.messages.push(new AIMessage({ content: `Starting the project...` }));
   const startResult = await startProjectTool.func(startToolCall.input);
 
+  log(`Node: startProject - Result: ${startResult}`, 'green');
   state.messages.push(new AIMessage({ content: startResult }));
   return { messages: state.messages, additional_kwargs: { nextStep: '__end__' } };
 }
@@ -257,15 +276,15 @@ async function startProject(state: AgentState): Promise<Partial<AgentState>> {
 const workflow = new StateGraph<AgentState>({ channels: graphState })
   .addNode('agent', callModel)
   .addNode('tools', toolNode)
-  .addNode('installDependencies', installDependencies) // Add a node to install dependencies
-  .addNode('buildCheck', buildCheck) // Add a node to check the build
-  .addNode('startProject', startProject) // Add a node to start the project
+  .addNode('installDependencies', installDependencies)
+  .addNode('buildCheck', buildCheck)
+  .addNode('startProject', startProject)
   .addEdge(START, 'agent')
   .addConditionalEdges('agent', shouldContinue)
-  .addEdge('tools', 'installDependencies') // After tools are executed, install dependencies
-  .addEdge('installDependencies', 'buildCheck') // After dependencies are installed, check the build
-  .addEdge('buildCheck', 'startProject') // After build check, start the project
-  .addEdge('startProject', 'agent'); // Loop back to the agent to try and fix any issues
+  .addEdge('tools', 'installDependencies')
+  .addEdge('installDependencies', 'buildCheck')
+  .addEdge('buildCheck', 'startProject')
+  .addEdge('startProject', 'agent');
 
 const checkpointer = new MemorySaver();
 
