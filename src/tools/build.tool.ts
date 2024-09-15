@@ -85,7 +85,7 @@ async function checkIfProjectBuilds({
     if (error instanceof Error) {
       return `Error during build process: ${error.message}`;
     } else {
-      return 'Error during build process: unknown error';
+      return 'Error during build process: ' + error;
     }
   }
 }
