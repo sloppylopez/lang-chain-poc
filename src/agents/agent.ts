@@ -5,9 +5,14 @@ import { ToolNode } from '@langchain/langgraph/prebuilt';
 import createFileTool from '../tools/create-file.tool';
 import searchTool from '../tools/search.tool';
 import executeCommandTool from '../tools/execute-command.tool';
+import checkIfProjectBuildsTool from '../tools/build.tool';
+import checkAndInstallDependenciesTool from '../tools/dependencies.tool';  // Import the new tool
 
 interface AgentState {
   messages: (HumanMessage | AIMessage | SystemMessage)[];
+  additional_kwargs?: {
+    nextStep?: 'tools' | typeof END;
+  };
 }
 
 const graphState: StateGraphArgs<AgentState>['channels'] = {
@@ -17,7 +22,13 @@ const graphState: StateGraphArgs<AgentState>['channels'] = {
   },
 };
 
-const tools = [searchTool, executeCommandTool, createFileTool];
+const tools = [
+  searchTool,
+  executeCommandTool,
+  createFileTool,
+  checkAndInstallDependenciesTool,
+  checkIfProjectBuildsTool
+];
 const toolNode = new ToolNode<AgentState>(tools);
 
 const model = new ChatOpenAI({
@@ -27,13 +38,18 @@ const model = new ChatOpenAI({
 }).bindTools(tools);
 
 function shouldContinue(state: AgentState): 'tools' | 'handleError' | typeof END {
+  const nextStep = state.additional_kwargs?.nextStep;
+
+  if (nextStep === 'tools') {
+    return 'tools';
+  } else if (nextStep === '__end__') {
+    return END;
+  }
+
   const messages = state.messages;
   const lastMessage = messages[messages.length - 1] as AIMessage;
 
   if (lastMessage.tool_calls && lastMessage.tool_calls.length > 0) {
-    lastMessage.tool_calls.forEach((toolCall) => {
-      console.log(`Tool Call: ${JSON.stringify(toolCall)}`);
-    });
     return 'tools';
   }
 
@@ -78,10 +94,23 @@ Available tools:
      - \`command\`: The command to execute.
      - \`directory\`: The directory in which to execute the command.
 
+3. **checkAndInstallDependenciesTool**
+   - Description: Detects the project type and installs any missing dependencies in the specified directory.
+   - Inputs:
+     - \`dependencies\`: List of dependencies to install.
+     - \`directory\`: The directory where the dependencies should be installed.
+
+4. **checkIfProjectBuildsTool**
+   - Description: Checks if the project builds successfully in the specified directory.
+   - Inputs:
+     - \`directory\`: The directory where the project should be built.
+
 Respond accordingly based on the conversation history and the user's requests. If the user asks to create a Node.js application, you should:
 
 - Use the \`executeCommand\` tool to run \`npm init -y\` in the specified directory.
 - Use the \`createFile\` tool to create necessary files like \`index.js\` with the provided code.
+- Use the \`checkAndInstallDependenciesTool\` to install the dependencies.
+- Finally, use the \`checkIfProjectBuildsTool\` to ensure the project builds successfully.
 
 Example:
 
@@ -104,6 +133,19 @@ Input:
   "directory": "C:\\\\Users\\\\sergi\\\\WebstormProjects2\\\\experiment",
   "extension": "js"
 }
+
+checkAndInstallDependenciesTool
+Input:
+{
+  "dependencies": ["express"],
+  "directory": "C:\\\\Users\\\\sergi\\\\WebstormProjects2\\\\experiment"
+}
+
+checkIfProjectBuildsTool
+Input:
+{
+  "directory": "C:\\\\Users\\\\sergi\\\\WebstormProjects2\\\\experiment"
+}
           `,
       }),
       ...messages,
@@ -121,12 +163,52 @@ Input:
   }
 }
 
+async function installDependencies(state: AgentState): Promise<Partial<AgentState>> {
+  const installToolCall = {
+    name: 'checkAndInstallDependenciesTool',
+    input: {
+      dependencies: ['express'], // Example dependencies, could be dynamic based on context
+      directory: 'C:\\Users\\sergi\\WebstormProjects2\\experiment',
+    },
+  };
+
+  state.messages.push(new AIMessage({ content: `Installing dependencies...` }));
+  const installResult = await checkAndInstallDependenciesTool.func(installToolCall.input);
+
+  state.messages.push(new AIMessage({ content: installResult }));
+  return { messages: state.messages };
+}
+
+async function buildCheck(state: AgentState): Promise<Partial<AgentState>> {
+  const buildToolCall = {
+    name: 'checkIfProjectBuildsTool',
+    input: { directory: 'C:\\Users\\sergi\\WebstormProjects2\\experiment' },
+  };
+
+  state.messages.push(new AIMessage({ content: `Checking if the project builds successfully...` }));
+  const buildResult = await checkIfProjectBuildsTool.func(buildToolCall.input);
+
+  if (buildResult.includes('Build failed')) {
+    state.messages.push(new AIMessage({ content: `Build failed: ${buildResult}` }));
+    // Indicate to the workflow that it should loop back to the tools step
+    return { messages: state.messages, additional_kwargs: { nextStep: 'tools' } };
+  } else {
+    state.messages.push(new AIMessage({ content: `Build succeeded: ${buildResult}` }));
+    // Indicate to the workflow that it should end
+    return { messages: state.messages, additional_kwargs: { nextStep: '__end__' } };
+  }
+}
+
 const workflow = new StateGraph<AgentState>({ channels: graphState })
   .addNode('agent', callModel)
   .addNode('tools', toolNode)
+  .addNode('installDependencies', installDependencies) // Add a node to install dependencies
+  .addNode('buildCheck', buildCheck) // Add a node to check the build
   .addEdge(START, 'agent')
   .addConditionalEdges('agent', shouldContinue)
-  .addEdge('tools', 'agent');
+  .addEdge('tools', 'installDependencies') // After tools are executed, install dependencies
+  .addEdge('installDependencies', 'buildCheck') // After dependencies are installed, check the build
+  .addEdge('buildCheck', 'agent'); // If build fails, loop back to the agent to try and fix it
 
 const checkpointer = new MemorySaver();
 
