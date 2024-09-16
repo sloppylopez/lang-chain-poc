@@ -1,10 +1,8 @@
-// src/index.ts
-
 import 'dotenv/config';
 import * as readline from 'readline';
-import { HumanMessage } from '@langchain/core/messages';
+import { HumanMessage, AIMessage, SystemMessage, ToolMessage } from '@langchain/core/messages';
 import { v4 as uuidv4 } from 'uuid';
-import {app3} from './agents/agent'; // Import uuid for generating thread IDs
+import { app3 } from './agents/agent'; // Import uuid for generating thread IDs
 
 interface AgentState {
   messages: HumanMessage[];
@@ -13,6 +11,23 @@ interface AgentState {
 async function promptUser(rl: readline.Interface, prompt: string): Promise<string> {
   return new Promise<string>((resolve) => {
     rl.question(prompt, resolve);
+  });
+}
+
+// Function to remove repeated messages based on the content
+function removeDuplicateMessages(messages: (HumanMessage | AIMessage | SystemMessage | ToolMessage)[]): (HumanMessage | AIMessage | SystemMessage | ToolMessage)[] {
+  const seenMessages = new Set<string>();
+  return messages.filter((message) => {
+    // Ensure message is defined and has a content property
+    if (message && typeof message.content === 'string') {
+      if (seenMessages.has(message.content)) {
+        return false;
+      } else {
+        seenMessages.add(message.content);
+        return true;
+      }
+    }
+    return false; // Exclude messages that do not meet the criteria
   });
 }
 
@@ -29,7 +44,6 @@ async function run() {
 
   try {
     while (true) {
-      // const question = await promptUser(rl, 'Please enter your question: ');
       const question = 'Create an express node app in local';
       try {
         state.messages.push(new HumanMessage(question));
@@ -39,8 +53,11 @@ async function run() {
           configurable: { thread_id: threadId },
         });
 
+        // Remove duplicates from agentResult.messages
+        const uniqueMessages = removeDuplicateMessages(agentResult.messages);
+
         // Display the agent's responses
-        agentResult.messages.forEach((message: { content: any; }) => {
+        uniqueMessages.forEach((message) => {
           console.log(message.content);
         });
 

@@ -1,7 +1,7 @@
-import {AIMessage, HumanMessage, SystemMessage} from '@langchain/core/messages';
-import {ChatOpenAI} from '@langchain/openai';
-import {END, MemorySaver, START, StateGraph, StateGraphArgs} from '@langchain/langgraph';
-import {ToolNode} from '@langchain/langgraph/prebuilt';
+import { AIMessage, HumanMessage, SystemMessage } from '@langchain/core/messages';
+import { ChatOpenAI } from '@langchain/openai';
+import { END, MemorySaver, START, StateGraph, StateGraphArgs } from '@langchain/langgraph';
+import { ToolNode } from '@langchain/langgraph/prebuilt';
 import chalk from 'chalk';
 import createFileTool from '../tools/create-file.tool';
 import searchTool from '../tools/search.tool';
@@ -17,12 +17,14 @@ interface AgentState {
   };
 }
 
-
 const log = (message: string, color: 'blue' | 'red' | 'green' | 'yellow' | 'magenta' | 'cyan' | 'white' = 'white') => {
   const chalkFunction = chalk[color] as unknown as (msg: string) => string;
-  console.log(chalkFunction(message));
+  try {
+    console.log(chalkFunction(message));
+  } catch (e) {
+    console.log(message);
+  }
 };
-
 
 const graphState: StateGraphArgs<AgentState>['channels'] = {
   messages: {
@@ -208,13 +210,12 @@ Input:
     const response = (await model.invoke(newMessages)) as AIMessage;
     log(`Node: callModel - Success`, 'blue');
 
-    return {messages: [...messages, response]};
+    // Return new messages without accumulating unnecessary duplicates
+    return { messages: [...messages, response] };
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : 'unknown error';
     log(`Node: callModel - Error: ${errorMessage}`, 'red');
-    state.messages.push(new AIMessage({content: `Error: ${errorMessage}`}));
-    console.log('Pushing error message:' + new AIMessage({content: `Error: ${errorMessage}`}));
-    return {messages: state.messages};
+    return { messages: [...messages, new AIMessage({ content: `Error: ${errorMessage}` })] };
   }
 }
 
@@ -228,15 +229,12 @@ async function installDependencies(state: AgentState): Promise<Partial<AgentStat
       directory: 'C:\\Users\\sergi\\WebstormProjects2\\experiment',
     },
   };
-  console.log();
-  state.messages.push(new AIMessage({content: `Installing dependencies...`}));
-  console.log('Pushing message:' + new AIMessage({content: `Installing dependencies...`}));
+  state.messages.push(new AIMessage({ content: `Installing dependencies...` }));
   const installResult = await checkAndInstallDependenciesTool.func(installToolCall.input);
 
   log(`Node: installDependencies - Result: ${installResult}`, 'magenta');
-  state.messages.push(new AIMessage({content: installResult}));
-  console.log('Pushing message:' + new AIMessage({content: installResult}));
-  return {messages: state.messages};
+  state.messages.push(new AIMessage({ content: installResult }));
+  return { messages: state.messages };
 }
 
 async function buildCheck(state: AgentState): Promise<Partial<AgentState>> {
@@ -244,21 +242,18 @@ async function buildCheck(state: AgentState): Promise<Partial<AgentState>> {
 
   const buildToolCall = {
     name: 'checkIfProjectBuildsTool',
-    input: {directory: 'C:\\Users\\sergi\\WebstormProjects2\\experiment'},
+    input: { directory: 'C:\\Users\\sergi\\WebstormProjects2\\experiment' },
   };
-  console.log('Pushing message:' + new AIMessage({content: `Checking if the project builds successfully...`}));
-  state.messages.push(new AIMessage({content: `Checking if the project builds successfully...`}));
+  state.messages.push(new AIMessage({ content: `Checking if the project builds successfully...` }));
   const buildResult = await checkIfProjectBuildsTool.func(buildToolCall.input);
 
   log(`Node: buildCheck - Result: ${buildResult}`, 'cyan');
   if (buildResult.includes('Build failed')) {
-    console.log('Pushing message:' + new AIMessage({content: `Build failed: ${buildResult}`}));
-    state.messages.push(new AIMessage({content: `Build failed: ${buildResult}`}));
-    return {messages: state.messages, additional_kwargs: {nextStep: 'tools'}};
+    state.messages.push(new AIMessage({ content: `Build failed: ${buildResult}` }));
+    return { messages: state.messages, additional_kwargs: { nextStep: 'tools' } };
   } else {
-    console.log('Pushing message:' + new AIMessage({content: `Build succeeded: ${buildResult}`}));
-    state.messages.push(new AIMessage({content: `Build succeeded: ${buildResult}`}));
-    return {messages: state.messages, additional_kwargs: {nextStep: 'startProject'}};
+    state.messages.push(new AIMessage({ content: `Build succeeded: ${buildResult}` }));
+    return { messages: state.messages, additional_kwargs: { nextStep: 'startProject' } };
   }
 }
 
@@ -267,19 +262,17 @@ async function startProject(state: AgentState): Promise<Partial<AgentState>> {
 
   const startToolCall = {
     name: 'startProjectTool',
-    input: {directory: 'C:\\Users\\sergi\\WebstormProjects2\\experiment'},
+    input: { directory: 'C:\\Users\\sergi\\WebstormProjects2\\experiment' },
   };
-  console.log('Pushing message:' + new AIMessage({content: `Starting the project...`}));
-  state.messages.push(new AIMessage({content: `Starting the project...`}));
+  state.messages.push(new AIMessage({ content: `Starting the project...` }));
   const startResult = await startProjectTool.func(startToolCall.input);
 
-  console.log('Pushing message:' + new AIMessage({content: startResult}));
   log(`Node: startProject - Result: ${startResult}`, 'green');
-  state.messages.push(new AIMessage({content: startResult}));
-  return {messages: state.messages, additional_kwargs: {nextStep: '__end__'}};
+  state.messages.push(new AIMessage({ content: startResult }));
+  return { messages: state.messages, additional_kwargs: { nextStep: '__end__' } };
 }
 
-const workflow = new StateGraph<AgentState>({channels: graphState})
+const workflow = new StateGraph<AgentState>({ channels: graphState })
   .addNode('agent', callModel)
   .addNode('tools', toolNode)
   .addNode('installDependencies', installDependencies)
@@ -294,4 +287,4 @@ const workflow = new StateGraph<AgentState>({channels: graphState})
 
 const checkpointer = new MemorySaver();
 
-export const app3 = workflow.compile({checkpointer});
+export const app3 = workflow.compile({ checkpointer });
