@@ -20,15 +20,43 @@ async function detectProjectType(directory: string): Promise<'node' | 'gradle'> 
 }
 
 async function killProcessUsingPort(port: number): Promise<void> {
-  return new Promise((resolve, reject) => {
-    exec(`for /F "tokens=5" %a in ('netstat -ano ^| findstr :${port}') do taskkill /PID %a /F`, (error, stdout, stderr) => {
-      if (error) {
-        reject(`Failed to kill process on port ${port}: ${stderr}`);
-      } else {
-        resolve();
-      }
+  // Try killing the process on Windows
+  const killWindowsProcess = () => {
+    return new Promise<void>((resolve, reject) => {
+      exec(`for /F "tokens=5" %a in ('netstat -ano ^| findstr :${port}') do taskkill /PID %a /F`, (error, stdout, stderr) => {
+        if (error) {
+          reject(`Failed to kill process on port ${port} using Windows commands: ${stderr}`);
+        } else {
+          resolve();
+        }
+      });
     });
-  });
+  };
+
+  // Try killing the process on Linux/Mac
+  const killUnixProcess = () => {
+    return new Promise<void>((resolve, reject) => {
+      exec(`lsof -ti:${port} | xargs kill -9`, (error, stdout, stderr) => {
+        if (error) {
+          reject(`Failed to kill process on port ${port} using Unix/Linux/Mac commands: ${stderr}`);
+        } else {
+          resolve();
+        }
+      });
+    });
+  };
+
+  try {
+    await killWindowsProcess();
+  } catch (windowsError) {
+    console.warn(windowsError);
+    console.log('Attempting to kill the process using Unix/Linux/Mac commands...');
+    try {
+      await killUnixProcess();
+    } catch (unixError) {
+      throw new Error(`Failed to kill the process on port ${port}. Both Windows and Unix/Linux/Mac commands failed.`);
+    }
+  }
 }
 
 async function startProject({
