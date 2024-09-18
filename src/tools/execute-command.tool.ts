@@ -9,9 +9,13 @@ class CommandExecutor {
   public static async executeCommand({ command }: { command: string }): Promise<string> {
     console.log('Executing terminal command:', command);
 
-    const lb4AppRegex = /^lb4\s+app\s+\S+/;
-    if (lb4AppRegex.test(command)) {
-      command = `${command} -y`;
+    const interactiveCommands = [/npx nuxi init/]; // Detecting nuxi init as interactive
+
+    // Check if the command requires user interaction
+    if (interactiveCommands.some((regex) => regex.test(command))) {
+      console.log('Interactive command detected. Giving control to the user...');
+      console.log(`Please complete the interactive prompt and return when finished.`);
+      return 'User interaction required. Please complete the task manually.';
     }
 
     const safePath = path.resolve(SAFE_DIRECTORY);

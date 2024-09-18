@@ -2,13 +2,29 @@ import { AIMessage, HumanMessage, SystemMessage } from '@langchain/core/messages
 import { ChatOpenAI } from '@langchain/openai';
 import { END, MemorySaver, START, StateGraph, StateGraphArgs } from '@langchain/langgraph';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
+import chalk from 'chalk';
 import createFileTool from '../tools/create-file.tool';
 import searchTool from '../tools/search.tool';
 import executeCommandTool from '../tools/execute-command.tool';
+import checkIfProjectBuildsTool from '../tools/build.tool';
+import checkAndInstallDependenciesTool from '../tools/dependencies.tool';
+import startProjectTool from '../tools/start.tool';
 
 interface AgentState {
   messages: (HumanMessage | AIMessage | SystemMessage)[];
+  additional_kwargs?: {
+    nextStep?: 'tools' | 'startProject' | typeof END;
+  };
 }
+
+const log = (message: string, color: 'blue' | 'red' | 'green' | 'yellow' | 'magenta' | 'cyan' | 'white' = 'white') => {
+  const chalkFunction = chalk[color] as unknown as (msg: string) => string;
+  try {
+    console.log(chalkFunction(message));
+  } catch (e) {
+    console.log(message);
+  }
+};
 
 const graphState: StateGraphArgs<AgentState>['channels'] = {
   messages: {
@@ -17,15 +33,20 @@ const graphState: StateGraphArgs<AgentState>['channels'] = {
   },
 };
 
-const tools = [searchTool, executeCommandTool, createFileTool];
+const tools = [
+  searchTool,
+  executeCommandTool,
+  createFileTool,
+];
 const toolNode = new ToolNode<AgentState>(tools);
 
 const model = new ChatOpenAI({
-  model: 'gpt-3.5-turbo', // or 'gpt-4' if you have access
+  model: 'gpt-3.5-turbo',
   temperature: 0,
   apiKey: process.env.OPENAI_KEY,
 }).bindTools(tools);
 
+// Updated shouldContinue function
 function shouldContinue(state: AgentState): 'tools' | 'handleError' | typeof END {
   const messages = state.messages;
   const lastMessage = messages[messages.length - 1] as AIMessage;
@@ -41,12 +62,11 @@ function shouldContinue(state: AgentState): 'tools' | 'handleError' | typeof END
 }
 
 async function callModel(state: AgentState): Promise<Partial<AgentState>> {
-  const messages = state.messages;
+  log(`Node: callModel - Start`, 'blue');
 
-  // Check if the system prompt is already included
+  const messages = state.messages;
   const hasSystemPrompt = messages.some((msg) => msg._getType() === 'system');
 
-  // If not, prepend the system prompt
   const newMessages = hasSystemPrompt
     ? messages
     : [
@@ -67,43 +87,41 @@ Available tools:
 1. **createFile**
    - Description: Creates a file with the given filename, content, directory, and extension.
    - Inputs:
-     - \`filename\`: The name of the file to create.
+     - \`filename\`: The name of the file to create, does not contain folder path in any case, only filename and extension.
      - \`code\`: The code or content to write into the file.
-     - \`directory\`: The directory where the file should be created.
+     - \`directory\`: The full folder path to the file, which is always C:\\Users\\sergi\\WebstormProjects2\\experiment.
      - \`extension\`: The file extension (e.g., 'js', 'ts').
 
-2. **executeCommand**
+2. **executeCommandTool**
    - Description: Executes a shell command in a specified directory.
    - Inputs:
      - \`command\`: The command to execute.
      - \`directory\`: The directory in which to execute the command.
 
+3. **checkAndInstallDependenciesTool**
+   - Description: Detects the project type and installs any missing dependencies in the specified directory.
+   - Inputs:
+     - \`dependencies\`: List of dependencies to install.
+     - \`directory\`: The directory where the dependencies should be installed.
+
+4. **checkIfProjectBuildsTool**
+   - Description: Checks if the project builds successfully in the specified directory.
+   - Inputs:
+     - \`directory\`: The directory where the project should be built.
+
+5. **startProjectTool**
+   - Description: Attempts to start the project in the specified directory.
+   - Inputs:
+     - \`directory\`: The directory where the project should be started.
+
 Respond accordingly based on the conversation history and the user's requests. If the user asks to create a Node.js application, you should:
 
-- Use the \`executeCommand\` tool to run \`npm init -y\` in the specified directory.
+- Use the \`executeCommandTool\` tool to run \`npm init -y\` in the specified directory.
 - Use the \`createFile\` tool to create necessary files like \`index.js\` with the provided code.
-
-Example:
-
-User: Create a Node.js app in the directory \`C:\\\\Users\\\\sergi\\\\WebstormProjects2\\\\experiment\`.
-
-Assistant:
-
-executeCommand
-Input:
-{
-  "command": "npm init -y",
-  "directory": "C:\\\\Users\\\\sergi\\\\WebstormProjects2\\\\experiment"
-}
-
-createFile
-Input:
-{
-  "filename": "index",
-  "code": "// Your Node.js code here",
-  "directory": "C:\\\\Users\\\\sergi\\\\WebstormProjects2\\\\experiment",
-  "extension": "js"
-}
+- Modify the \`package.json\` file to include the build script.
+- Use the \`checkAndInstallDependenciesTool\` to install the dependencies.
+- Use the \`checkIfProjectBuildsTool\` to ensure the project builds successfully.
+- Finally, use the \`startProjectTool\` to start the project.
           `,
       }),
       ...messages,
@@ -111,15 +129,17 @@ Input:
 
   try {
     const response = (await model.invoke(newMessages)) as AIMessage;
+    log(`Node: callModel - Success`, 'blue');
 
-    // Append the response to the messages
-    return { messages: [response] };
+    return { messages: [...messages, response] };
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : 'unknown error';
-    state.messages.push(new AIMessage({ content: `Error: ${errorMessage}` }));
-    return { messages: state.messages };
+    log(`Node: callModel - Error: ${errorMessage}`, 'red');
+    return { messages: [...messages, new AIMessage({ content: `Error: ${errorMessage}` })] };
   }
 }
+
+// Other functions remain unchanged
 
 const workflow = new StateGraph<AgentState>({ channels: graphState })
   .addNode('agent', callModel)

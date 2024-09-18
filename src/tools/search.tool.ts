@@ -4,6 +4,7 @@ import {llama3Tool} from './llama3Tool';
 import {StringOutputParser} from '@langchain/core/output_parsers';
 
 const outputParser = new StringOutputParser();
+// npx create-nuxt-app . --answers '{"name": "my-nuxt-app","language": "typescript","pm": "npm","ui": "tailwind","features": ["axios", "pwa"],"linter": ["prettier"],"test": "jest","mode": "universal","target": "static","devTools": []}'
 
 const searchTool = new DynamicStructuredTool({
   name: 'search',

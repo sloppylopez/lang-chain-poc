@@ -1,0 +1,2 @@
+@echo off
+npx create-nuxt-app C:\Users\sergi\WebstormProjects2\experiment --answers "{\"name\": \"my-nuxt-app\", \"language\": \"ts\", \"pm\": \"npm\", \"ui\": \"tailwind\", \"template\": \"html\", \"features\": [\"axios\", \"pwa\"], \"linter\": [\"prettier\"], \"test\": \"jest\", \"mode\": \"universal\", \"target\": \"static\", \"devTools\": [\"jsconfig.json\"], \"ci\": \"github-actions\", \"vcs\": \"git\", \"gitUsername\": \"your-github-username\"}"
