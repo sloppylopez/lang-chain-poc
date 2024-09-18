@@ -10,4 +10,4 @@ https://github.com/nuxt/create-nuxt-app/blob/master/packages/create-nuxt-app/lib
 
 ```bash
 ollama run llama3
-```
+```wq
