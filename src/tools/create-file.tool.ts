@@ -1,12 +1,12 @@
-import {z} from 'zod';
+import { z } from 'zod';
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import {DynamicStructuredTool} from '@langchain/core/tools';
+import { DynamicStructuredTool } from '@langchain/core/tools';
 
 // Define a static safe directory
 const SAFE_DIRECTORY = path.resolve('C:\\Users\\sergi\\WebstormProjects2\\experiment');
 
-// Function to create a file with the given code
+// Function to create a file with the given code and ensure directories exist
 async function createFileWithCode({
                                     code,
                                     filename,
@@ -22,16 +22,25 @@ async function createFileWithCode({
     // Remove any existing extension from the filename
     const baseFilename = filename.split('.').slice(0, -1).join('.') || filename;
 
-    // Resolve the directory to the safe directory
-    let safePath = path.resolve(SAFE_DIRECTORY, directory);
+    // Normalize and resolve the target directory
+    let safePath = directory.startsWith(SAFE_DIRECTORY)
+      ? path.resolve(directory)
+      : path.resolve(SAFE_DIRECTORY, directory);
 
-    // Ensure the resolved path starts with the safe directory
-    if (!safePath.startsWith(path.resolve(SAFE_DIRECTORY))) {
-      return `Error creating file: Attempt to write outside of the safe directory. ${SAFE_DIRECTORY}`;
+    // Ensure that the resolved path starts with the safe directory
+    if (!safePath.startsWith(SAFE_DIRECTORY)) {
+      safePath = SAFE_DIRECTORY;
     }
 
+    // Create the directory recursively if it does not exist
+    await fs.mkdir(safePath, { recursive: true });
+
+    // Define the complete file path
     const filePath = path.join(safePath, `${baseFilename}.${extension}`);
+
+    // Write the file with the provided code
     await fs.writeFile(filePath, code, 'utf8');
+
     return `File created at ${filePath}`;
   } catch (error: unknown) {
     if (error instanceof Error) {
@@ -46,14 +55,14 @@ async function createFileWithCode({
 const createFileSchema = z.object({
   code: z.string().describe('The code to write to the file.'),
   filename: z.string().describe('The name of the file.'),
-  directory: z.string().describe('Target directory for the file. defaults to ' + SAFE_DIRECTORY),
+  directory: z.string().describe(`Target directory for the file. ALWAYS is ${SAFE_DIRECTORY}`),
   extension: z.string().describe('The file extension.'),
 });
 
 // Create the LangChain tool
 const createFileTool = new DynamicStructuredTool({
   name: 'createFileTool',
-  description: 'Creates a file with the given code at the specified path within a safe directory.',
+  description: 'Creates a file with the given code at the specified path within a safe directory. If the directory does not exist, it is created.',
   schema: createFileSchema,
   func: createFileWithCode,
 });

@@ -44,7 +44,7 @@ async function run() {
 
   try {
     while (true) {
-      const question = 'Create an express node app in local';
+      const question = 'Create a nuxt3 app in local that returns pi value on /pi route';
       try {
         state.messages.push(new HumanMessage(question));
 
