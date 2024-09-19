@@ -34,6 +34,7 @@
   },
   "scripts": {
     "serve": "cross-env NODE_ENV=production node dist/index.js",
-    "build": "npx babel src --extensions \".js,.ts\" --out-dir dist"
+    "build": "npx babel src --extensions \".js,.ts\" --out-dir dist",
+    "ollama:start": "ollama run llama3"
   }
 }
