@@ -2,25 +2,33 @@ import { z } from 'zod';
 import path from 'path';
 import { spawn } from 'node:child_process';
 import { DynamicStructuredTool } from '@langchain/core/tools';
+import chalk from 'chalk';
 
 const SAFE_DIRECTORY = path.resolve('C:\\Users\\sergi\\WebstormProjects2\\experiment');
 
+// Utility function for logging with color support
+const log = (message: string, color: 'blue' | 'red' | 'green' | 'yellow' | 'magenta' | 'cyan' | 'white' = 'white') => {
+  const chalkFunction = chalk[color] as unknown as (msg: string) => string;
+  console.log(chalkFunction(message));
+};
+
 class CommandExecutor {
   public static async executeCommand({ command }: { command: string }): Promise<string> {
-    console.log('Executing terminal command:', command);
+    const color = 'blue';
+    log(`Executing terminal command: ${command}`, color);
 
     const interactiveCommands = [/npx nuxi init/]; // Detecting nuxi init as interactive
 
     // Check if the command requires user interaction
     if (interactiveCommands.some((regex) => regex.test(command))) {
-      console.log('Interactive command detected. Giving control to the user...');
-      console.log(`Please complete the interactive prompt and return when finished.`);
+      log('Interactive command detected. Giving control to the user...', color);
+      log(`Please complete the interactive prompt and return when finished.`, color);
       return 'User interaction required. Please complete the task manually.';
     }
 
     const safePath = path.resolve(SAFE_DIRECTORY);
     const [cmd, ...args] = command.split(' ');
-    console.log('Command to execute:', cmd, args);
+    log(`Command to execute: ${cmd} ${args.join(' ')}`, color);
 
     return new Promise<string>((resolve, reject) => {
       const child = spawn(cmd, args, { cwd: safePath, shell: true });
@@ -37,16 +45,16 @@ class CommandExecutor {
       });
 
       child.on('error', (error) => {
-        console.log(`Process error: ${error.message}`);
+        log(`Process error: ${error.message}`, color);
         reject(`Process error: ${error.message}`);
       });
 
       child.on('close', (code) => {
         if (code !== 0) {
-          console.log(`Process exited with code ${code}, stderr: ${stderr}`);
+          log(`Process exited with code ${code}, stderr: ${stderr}`, color);
           reject(`Process exited with code ${code}, stderr: ${stderr}`);
         } else {
-          console.log(`Process exited successfully, stdout: ${stdout}`);
+          log(`Process exited successfully, stdout: ${stdout}`, color);
           resolve(stdout);
         }
       });
@@ -55,7 +63,7 @@ class CommandExecutor {
 }
 
 async function executeTerminalCommand({
-                                        command
+                                        command,
                                       }: {
   command: string;
 }): Promise<string> {

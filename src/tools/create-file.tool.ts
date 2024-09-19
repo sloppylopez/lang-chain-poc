@@ -10,16 +10,26 @@ const SAFE_DIRECTORY = path.resolve('C:\\Users\\sergi\\WebstormProjects2\\experi
 async function createFileWithCode({
                                     code,
                                     filename,
+                                    directory,
                                   }: {
   code: string;
   filename: string;
+  directory: string;
 }): Promise<string> {
   let safePath;
   try {
     // Remove any existing extension from the filename
     const baseFilename = filename.split('.').slice(0, -1).join('.') || filename;
 
-    safePath = SAFE_DIRECTORY;
+    // Normalize and resolve the target directory
+    let safePath = directory.startsWith(SAFE_DIRECTORY)
+      ? path.resolve(directory)
+      : path.resolve(SAFE_DIRECTORY, directory);
+
+    // Ensure that the resolved path starts with the safe directory
+    if (!safePath.startsWith(SAFE_DIRECTORY)) {
+      safePath = SAFE_DIRECTORY;
+    }
 
     // Create the directory recursively if it does not exist
     await fs.mkdir(safePath, {recursive: true});
@@ -44,6 +54,7 @@ async function createFileWithCode({
 const createFileSchema = z.object({
   code: z.string().describe('The code to write to the file.'),
   filename: z.string().describe('The name of the file.'),
+  directory: z.string().describe(`Target directory for the file. ALWAYS is ${SAFE_DIRECTORY}`),
 });
 
 // Create the LangChain tool
