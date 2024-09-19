@@ -1,7 +1,7 @@
-import {AIMessage, HumanMessage, SystemMessage} from '@langchain/core/messages';
-import {ChatOpenAI} from '@langchain/openai';
-import {END, MemorySaver, START, StateGraph, StateGraphArgs} from '@langchain/langgraph';
-import {ToolNode} from '@langchain/langgraph/prebuilt';
+import { AIMessage, HumanMessage, SystemMessage } from '@langchain/core/messages';
+import { ChatOpenAI } from '@langchain/openai';
+import { END, MemorySaver, START, StateGraph, StateGraphArgs } from '@langchain/langgraph';
+import { ToolNode } from '@langchain/langgraph/prebuilt';
 import chalk from 'chalk';
 import createFileTool from '../tools/create-file.tool';
 import searchTool from '../tools/search.tool';
@@ -10,7 +10,7 @@ import checkAndInstallDependenciesTool from '../tools/dependencies.tool';
 import checkIfProjectBuildsTool from '../tools/build.tool';
 import startProjectTool from '../tools/start.tool';
 
-// Define the ProjectFile interface here
+// Define the ProjectFile interface
 interface ProjectFile {
   filename: string;
   code: string;
@@ -41,7 +41,6 @@ const log = (message: string, color: 'blue' | 'red' | 'green' | 'yellow' | 'mage
 function extractProjectQueryFromState(state: AgentState): string | undefined {
   const firstHumanMessage = state.messages.find((message) => message instanceof HumanMessage) as HumanMessage | undefined;
 
-  // If we found a HumanMessage, return its content as the project query
   if (firstHumanMessage) {
     const content = firstHumanMessage.content;
     if (typeof content === 'string') {
@@ -60,7 +59,7 @@ const graphState: StateGraphArgs<AgentState>['channels'] = {
 
 // Register the tools in the tools array
 const tools = [
-  searchTool,  // New tool to search for online instructions
+  searchTool,  // Tool to search for online instructions
   createFileTool,
   checkAndInstallDependenciesTool,
   checkIfProjectBuildsTool,
@@ -75,9 +74,9 @@ async function scaffoldProject(state: AgentState): Promise<Partial<AgentState>> 
   const command = 'npm init -y';  // Non-interactive npm initialization
 
   try {
-    const scaffoldResult = await executeCommandTool.func({command});
+    const scaffoldResult = await executeCommandTool.func({ command });
     log(`Node: scaffoldProject - Result: ${scaffoldResult}`, 'cyan');
-    state.messages.push(new AIMessage({content: scaffoldResult}));
+    state.messages.push(new AIMessage({ content: scaffoldResult }));
 
     // Extract projectQuery from the first human message
     const projectQuery = extractProjectQueryFromState(state);
@@ -85,7 +84,6 @@ async function scaffoldProject(state: AgentState): Promise<Partial<AgentState>> 
     if (!projectQuery) {
       log('No project query found in the state messages', 'red');
       return {
-        messages: state.messages,
         additional_kwargs: {
           nextStep: END, // End the workflow if no project query is found
         },
@@ -94,7 +92,6 @@ async function scaffoldProject(state: AgentState): Promise<Partial<AgentState>> 
 
     // Set up the next step
     return {
-      messages: state.messages,
       additional_kwargs: {
         nextStep: 'searchInstructions',
         projectQuery: projectQuery, // Ensure it's passed to the next node
@@ -103,7 +100,7 @@ async function scaffoldProject(state: AgentState): Promise<Partial<AgentState>> 
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : 'unknown error';
     log(`Node: scaffoldProject - Error: ${errorMessage}`, 'red');
-    return {messages: [...state.messages, new AIMessage({content: `Error: ${errorMessage}`})]};
+    return { messages: [...state.messages, new AIMessage({ content: `Error: ${errorMessage}` })] };
   }
 }
 
@@ -116,7 +113,6 @@ async function searchForProjectCreationInstructions(state: AgentState): Promise<
   if (!query) {
     log('No project query found in the state messages for searching instructions', 'red');
     return {
-      messages: state.messages,
       additional_kwargs: {
         nextStep: END, // End the workflow if no project query is found
       },
@@ -127,10 +123,10 @@ async function searchForProjectCreationInstructions(state: AgentState): Promise<
 
   const searchToolCall = {
     name: 'searchTool',
-    input: {query},
+    input: { query },
   };
 
-  state.messages.push(new AIMessage({content: `Returning files and content required to: "${query}"...`}));
+  state.messages.push(new AIMessage({ content: `Returning files and content required to: "${query}"...` }));
 
   try {
     // Assuming searchResult is already parsed as an array of ProjectFile objects
@@ -138,13 +134,12 @@ async function searchForProjectCreationInstructions(state: AgentState): Promise<
     log(`Node: searchForProjectCreationInstructions - Result: ${JSON.stringify(searchResult)}`, 'cyan');
 
     // Check if the searchResult is in the correct format
-    if (!Array.isArray(searchResult) || !searchResult.every(file => file.filename && file.code && file.extension)) {
-      throw new Error('Invalid project files format received from search tool.');
+    if (!Array.isArray(searchResult) || !searchResult.every(file => file.filename && file.code)) {
+      throw new Error(`Invalid project files format received from search tool. ${JSON.stringify(searchResult)}`);
     }
 
     // Pass the project files data to the next node
     return {
-      messages: state.messages,
       additional_kwargs: {
         nextStep: 'createFiles',
         projectFiles: searchResult, // Directly pass the project files to the next node
@@ -153,7 +148,7 @@ async function searchForProjectCreationInstructions(state: AgentState): Promise<
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : 'unknown error';
     log(`Node: searchForProjectCreationInstructions - Error: ${errorMessage}`, 'red');
-    return {messages: [...state.messages, new AIMessage({content: `Error: ${errorMessage}`})]};
+    return { messages: [...state.messages, new AIMessage({ content: `Error: ${errorMessage}` })] };
   }
 }
 
@@ -162,15 +157,15 @@ async function createProjectFiles(state: AgentState): Promise<Partial<AgentState
   log(`Node: createProjectFiles - Start`, 'green');
 
   // Retrieve project files data from the state
-  const projectFiles = state.additional_kwargs?.projectFiles || [];
+  const projectFiles = state.additional_kwargs?.projectFiles;
 
-  log(`Retrieved project files: ${JSON.stringify(projectFiles)}`, 'cyan'); // Log the received project files
-
-  if (projectFiles.length === 0) {
+  if (!Array.isArray(projectFiles) || projectFiles.length === 0) {
     log(`Node: createProjectFiles - No files to create`, 'red');
     state.messages.push(new AIMessage({ content: `Error: No files to create.` }));
     return { messages: state.messages, additional_kwargs: { nextStep: 'tools' } };
   }
+
+  log(`Retrieved project files: ${JSON.stringify(projectFiles)}`, 'cyan'); // Log the received project files
 
   // Create files dynamically based on the search result
   for (const file of projectFiles) {
@@ -180,8 +175,6 @@ async function createProjectFiles(state: AgentState): Promise<Partial<AgentState
       await createFileTool.func({
         filename: file.filename,
         code: file.code,
-        directory: file.directory || 'C:\\Users\\sergi\\WebstormProjects2\\experiment',
-        extension: file.extension,
       });
       log(`File created successfully: ${file.filename}`, 'green'); // Log successful file creation
     } catch (error) {
@@ -216,7 +209,7 @@ function shouldContinue(state: AgentState): 'tools' | 'handleError' | typeof END
 }
 
 // Workflow setup
-const workflow = new StateGraph<AgentState>({channels: graphState})
+const workflow = new StateGraph<AgentState>({ channels: graphState })
   .addNode('scaffoldProject', scaffoldProject) // Start with scaffolding using the scaffoldProject function
   .addNode('searchInstructions', searchForProjectCreationInstructions)
   .addNode('createFiles', createProjectFiles)

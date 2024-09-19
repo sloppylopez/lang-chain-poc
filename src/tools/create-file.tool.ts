@@ -1,7 +1,7 @@
-import { z } from 'zod';
+import {z} from 'zod';
 import * as fs from 'fs/promises';
 import * as path from 'path';
-import { DynamicStructuredTool } from '@langchain/core/tools';
+import {DynamicStructuredTool} from '@langchain/core/tools';
 
 // Define a static safe directory
 const SAFE_DIRECTORY = path.resolve('C:\\Users\\sergi\\WebstormProjects2\\experiment');
@@ -10,33 +10,22 @@ const SAFE_DIRECTORY = path.resolve('C:\\Users\\sergi\\WebstormProjects2\\experi
 async function createFileWithCode({
                                     code,
                                     filename,
-                                    directory,
-                                    extension,
                                   }: {
   code: string;
   filename: string;
-  directory: string;
-  extension: string;
 }): Promise<string> {
+  let safePath;
   try {
     // Remove any existing extension from the filename
     const baseFilename = filename.split('.').slice(0, -1).join('.') || filename;
 
-    // Normalize and resolve the target directory
-    let safePath = directory.startsWith(SAFE_DIRECTORY)
-      ? path.resolve(directory)
-      : path.resolve(SAFE_DIRECTORY, directory);
-
-    // Ensure that the resolved path starts with the safe directory
-    if (!safePath.startsWith(SAFE_DIRECTORY)) {
-      safePath = SAFE_DIRECTORY;
-    }
+    safePath = SAFE_DIRECTORY;
 
     // Create the directory recursively if it does not exist
-    await fs.mkdir(safePath, { recursive: true });
+    await fs.mkdir(safePath, {recursive: true});
 
     // Define the complete file path
-    const filePath = path.join(safePath, `${baseFilename}.${extension}`);
+    const filePath = path.join(safePath, `${baseFilename}`);
 
     // Write the file with the provided code
     await fs.writeFile(filePath, code, 'utf8');
@@ -55,8 +44,6 @@ async function createFileWithCode({
 const createFileSchema = z.object({
   code: z.string().describe('The code to write to the file.'),
   filename: z.string().describe('The name of the file.'),
-  directory: z.string().describe(`Target directory for the file. ALWAYS is ${SAFE_DIRECTORY}`),
-  extension: z.string().describe('The file extension.'),
 });
 
 // Create the LangChain tool

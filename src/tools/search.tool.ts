@@ -18,7 +18,7 @@ const searchTool = new DynamicStructuredTool({
 
       // Refined prompt to ask for only valid JSON data with parseable code
       const response = await llama3Tool.invoke({
-        input: `Please return only a valid JSON array of objects. Each object should represent a file required to fulfill the query: "${query}". The JSON must be parseable, with no additional explanations or text. Each object should have the properties: filename, code, directory, and extension. The "code" property must contain valid, parseable code. If the code is in a specific language, it should be well-formed. Do not include any text outside the JSON array.`,
+        input: `Please return only a valid JSON array of objects. Each object should represent a file required to fulfill the query: "${query}". The JSON must be parseable, with no additional explanations or text. Each object should have the properties: filename, code. The "code" property must contain valid, parseable code. If the code is in a specific language, it should be well-formed. Do not include any text outside the JSON array.`,
       });
 
       // Return the response if it is valid
