@@ -1,0 +1,14 @@
+[
+  {
+    "filename": "app.js",
+    "code": "const express = require('express');\nconst app = express();\nconst piValue = Math.PI.toPrecision(10);\napp.get('/pi', (req, res) => {\n  res.send(piValue);\n});\napp.listen(3000, () => {\n  console.log('Server started on port 3000');\n});",
+    "directory": "C:\\Users\\sergi\\WebstormProjects2\\experiment",
+    "extension": "js"
+  },
+  {
+    "filename": "package.json",
+    "code": "{\n  \"name\": \"express-pi-app\",\n  \"version\": \"1.0.0\",\n  \"main\": \"app.js\",\n  \"scripts\": {\n    \"start\": \"node app.js\"\n  },\n  \"dependencies\": {\n    \"express\": \"^4.17.1\"\n  }\n}",
+    "directory": "C:\\Users\\sergi\\WebstormProjects2\\experiment",
+    "extension": "json"
+  }
+]
