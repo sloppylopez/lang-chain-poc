@@ -53,7 +53,7 @@ async function run() {
           configurable: { thread_id: threadId },
         });
 
-        // Remove duplicates from agentResult.messages
+        // Remove duplicates from agentResult.messages TODO this should ntbe reuiqred, messages should be unique and handled properly
         const uniqueMessages = removeDuplicateMessages(agentResult.messages);
 
         // Display the agent's responses
