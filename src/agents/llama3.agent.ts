@@ -1,14 +1,14 @@
-import { HumanMessage, AIMessage } from '@langchain/core/messages';
+import {HumanMessage, AIMessage, SystemMessage} from '@langchain/core/messages';
 import { DynamicStructuredTool } from '@langchain/core/tools';
 import { z } from 'zod';
-import { ChatOllama } from '@langchain/community/chat_models/ollama';
+import { ChatOllama } from '@langchain/ollama';
 import { END, START, StateGraph, StateGraphArgs } from '@langchain/langgraph';
 import { MemorySaver } from '@langchain/langgraph';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
 
 // Define the state interface
 interface AgentState {
-  messages: HumanMessage[];
+  messages: (HumanMessage | AIMessage | SystemMessage)[];
 }
 
 // Define the graph state
@@ -61,8 +61,6 @@ function shouldContinue(state: AgentState): 'tools' | typeof END {
 async function callModel(state: AgentState) {
   const messages = state.messages;
   const response = await model.invoke(messages);
-
-  // We return a list, because this will get added to the existing list
   return { messages: [response] };
 }
 
@@ -83,8 +81,11 @@ const checkpointer = new MemorySaver();
 export const app2 = workflow.compile({ checkpointer });
 
 // // Use the Runnable
-// const finalState = await app2.invoke(
-//   { messages: [new HumanMessage('what is the weather in sf')] },
-//   { configurable: { thread_id: '42' } },
-// );
-// console.log(finalState.messages?.[finalState.messages.length - 1]?.content);
+(async () => {
+  // Use the Runnable
+  const finalState = await app2.invoke(
+    { messages: [new HumanMessage('what is the weather in sf')] },
+    { configurable: { thread_id: '42' } },
+  );
+  console.log(finalState.messages?.[finalState.messages.length - 1]?.content);
+})();

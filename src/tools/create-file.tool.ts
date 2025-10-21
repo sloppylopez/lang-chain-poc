@@ -19,7 +19,7 @@ async function createFileWithCode({
   let safePath;
   try {
     // Remove any existing extension from the filename
-    const baseFilename = filename.split('.').slice(0, -1).join('.') || filename;
+    // const baseFilename = filename.split('.').slice(0, -1).join('.') || filename;
 
     // Normalize and resolve the target directory
     let safePath = directory.startsWith(SAFE_DIRECTORY)
@@ -35,7 +35,7 @@ async function createFileWithCode({
     await fs.mkdir(safePath, {recursive: true});
 
     // Define the complete file path
-    const filePath = path.join(safePath, `${baseFilename}`);
+    const filePath = path.join(safePath, `${filename}`);
 
     // Write the file with the provided code
     await fs.writeFile(filePath, code, 'utf8');
