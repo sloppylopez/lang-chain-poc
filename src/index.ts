@@ -1,8 +1,8 @@
 import 'dotenv/config';
 import * as readline from 'readline';
-import { HumanMessage, AIMessage, SystemMessage, ToolMessage } from '@langchain/core/messages';
-import { v4 as uuidv4 } from 'uuid';
-import { app3 } from './agents/agent'; // Import uuid for generating thread IDs
+import {AIMessage, HumanMessage, SystemMessage, ToolMessage} from '@langchain/core/messages';
+import {v4 as uuidv4} from 'uuid';
+import {app3} from './agents/agent'; // Import uuid for generating thread IDs
 
 interface AgentState {
   messages: HumanMessage[];
@@ -37,20 +37,28 @@ async function run() {
     output: process.stdout,
   });
 
-  const state: AgentState = { messages: [] };
+  const state: AgentState = {messages: []};
 
   // Generate a unique thread_id for this session
   const threadId = uuidv4();
 
   try {
     while (true) {
-      const question = 'Create a express node app that returns pi value to 10 decimal places.';
+      let question = await new Promise<string>((resolve) => {
+        rl.question('Please enter your question: ', resolve);
+      });
+      if (question.trim().toLowerCase() === 'exit') {
+        break;
+      }
+      if (!question) {
+        question = 'Create a express node app that returns pi value to 10 decimal places.';
+      }
       try {
         state.messages.push(new HumanMessage(question));
 
         // Invoke the agent with the updated state and thread_id
         const agentResult = await app3.invoke(state, {
-          configurable: { thread_id: threadId },
+          configurable: {thread_id: threadId},
         });
 
         // Remove duplicates from agentResult.messages TODO this should ntbe reuiqred, messages should be unique and handled properly
@@ -62,7 +70,7 @@ async function run() {
         });
 
         const continueConversation = await promptUser(rl, 'Do you want to ask anything else? (yes/no): ');
-        if (continueConversation.trim().toLowerCase() !== 'yes') {
+        if (continueConversation.trim().toLowerCase() === 'no') {
           break;
         }
       } catch (error) {
